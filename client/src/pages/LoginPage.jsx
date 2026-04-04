@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
+import { Shield, Eye, EyeOff, FileText, Bot, Zap, ArrowRight } from 'lucide-react';
 import api from '../services/api';
 import './LoginPage.css';
 
@@ -9,6 +10,7 @@ function LoginPage() {
   const [form, setForm] = useState({ name: '', email: '', password: '' });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
 
   const handleChange = (e) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -46,16 +48,32 @@ function LoginPage() {
   return (
     <div className="page login-page">
       <div className="login-container animate-in">
-        {/* Left — Branding Panel */}
+        {/* Left — Brand Panel */}
         <div className="login-brand">
+          <div className="login-brand-shapes">
+            <div className="login-shape login-shape-1" />
+            <div className="login-shape login-shape-2" />
+            <div className="login-shape login-shape-3" />
+          </div>
           <div className="brand-content">
-            <span className="brand-shield">🛡️</span>
+            <div className="login-brand-icon">
+              <Shield size={28} strokeWidth={2.5} />
+            </div>
             <h1>InsuranceClaim<span>Pro</span></h1>
             <p>AI-powered claim evaluation at your fingertips. Upload policies, chat with our assistant, and get instant eligibility results.</p>
             <div className="brand-features">
-              <div className="brand-feature"><span>📄</span> Smart Policy Analysis</div>
-              <div className="brand-feature"><span>🤖</span> AI Claim Assistant</div>
-              <div className="brand-feature"><span>⚡</span> Instant Eligibility</div>
+              <div className="brand-feature">
+                <div className="brand-feature-icon"><FileText size={16} /></div>
+                Smart Policy Analysis
+              </div>
+              <div className="brand-feature">
+                <div className="brand-feature-icon"><Bot size={16} /></div>
+                AI Claim Assistant
+              </div>
+              <div className="brand-feature">
+                <div className="brand-feature-icon"><Zap size={16} /></div>
+                Instant Eligibility
+              </div>
             </div>
           </div>
         </div>
@@ -70,56 +88,70 @@ function LoginPage() {
                 : 'Sign in to continue to your dashboard.'}
             </p>
 
-            {error && <div className="login-error">{error}</div>}
+            {error && <div className="login-error animate-shake">{error}</div>}
 
             <form onSubmit={handleSubmit}>
               {isSignup && (
                 <div className="form-group">
                   <label htmlFor="name">Full Name</label>
-                  <input
-                    id="name"
-                    name="name"
-                    type="text"
-                    placeholder="John Doe"
-                    value={form.name}
-                    onChange={handleChange}
-                    required
-                  />
+                  <div className="input-wrap">
+                    <input
+                      id="name"
+                      name="name"
+                      type="text"
+                      placeholder="John Doe"
+                      value={form.name}
+                      onChange={handleChange}
+                      required
+                    />
+                  </div>
                 </div>
               )}
 
               <div className="form-group">
                 <label htmlFor="email">Email Address</label>
-                <input
-                  id="email"
-                  name="email"
-                  type="email"
-                  placeholder="you@example.com"
-                  value={form.email}
-                  onChange={handleChange}
-                  required
-                />
+                <div className="input-wrap">
+                  <input
+                    id="email"
+                    name="email"
+                    type="email"
+                    placeholder="you@example.com"
+                    value={form.email}
+                    onChange={handleChange}
+                    required
+                  />
+                </div>
               </div>
 
               <div className="form-group">
                 <label htmlFor="password">Password</label>
-                <input
-                  id="password"
-                  name="password"
-                  type="password"
-                  placeholder="••••••••"
-                  value={form.password}
-                  onChange={handleChange}
-                  required
-                  minLength={6}
-                />
+                <div className="input-wrap has-icon">
+                  <input
+                    id="password"
+                    name="password"
+                    type={showPassword ? 'text' : 'password'}
+                    placeholder="••••••••"
+                    value={form.password}
+                    onChange={handleChange}
+                    required
+                    minLength={6}
+                  />
+                  <button
+                    type="button"
+                    className="input-icon-btn"
+                    onClick={() => setShowPassword(!showPassword)}
+                    tabIndex={-1}
+                  >
+                    {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  </button>
+                </div>
               </div>
 
               <button type="submit" className="btn btn-primary login-btn" disabled={loading}>
                 {loading ? (
                   <><span className="spinner" /> {isSignup ? 'Creating...' : 'Signing in...'}</>
                 ) : (
-                  isSignup ? 'Create Account' : 'Sign In'
+                  <>{isSignup ? 'Create Account' : 'Sign In'} <ArrowRight size={16} /></>
                 )}
               </button>
             </form>

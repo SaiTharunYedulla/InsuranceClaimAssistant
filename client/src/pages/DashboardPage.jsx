@@ -1,6 +1,9 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Sidebar from '../components/Sidebar';
+import {
+  MessageSquare, CheckCircle2, Trophy, Clock, Plus, ArrowRight,
+  FileText, TrendingUp, Search
+} from 'lucide-react';
 import api from '../services/api';
 import './DashboardPage.css';
 
@@ -10,6 +13,39 @@ const STATUS_COLORS = {
   'Needs Review': 'review',
   'Insufficient Data': 'pending',
 };
+
+/* ── Animated Counter ── */
+function AnimCounter({ target }) {
+  const [count, setCount] = useState(0);
+  const ref = useRef(null);
+  const started = useRef(false);
+
+  useEffect(() => {
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting && !started.current) {
+          started.current = true;
+          const num = parseInt(target, 10) || 0;
+          if (num === 0) { setCount(0); return; }
+          const duration = 1200;
+          const steps = 30;
+          const inc = num / steps;
+          let cur = 0;
+          const timer = setInterval(() => {
+            cur += inc;
+            if (cur >= num) { setCount(num); clearInterval(timer); }
+            else setCount(Math.floor(cur));
+          }, duration / steps);
+        }
+      },
+      { threshold: 0.2 }
+    );
+    if (ref.current) observer.observe(ref.current);
+    return () => observer.disconnect();
+  }, [target]);
+
+  return <span ref={ref}>{count}</span>;
+}
 
 /* ── SVG Donut Chart ── */
 function DonutChart({ data, total, label }) {
@@ -101,11 +137,19 @@ function DashboardPage() {
   const [sessions, setSessions] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const getUserId = () => {
+  const getUserInfo = () => {
     try {
-      const u = JSON.parse(localStorage.getItem('user') || '{}');
-      return u._id || '000000000000000000000000';
-    } catch { return '000000000000000000000000'; }
+      return JSON.parse(localStorage.getItem('user') || '{}');
+    } catch { return {}; }
+  };
+
+  const getUserId = () => getUserInfo()._id || '000000000000000000000000';
+
+  const getGreeting = () => {
+    const hour = new Date().getHours();
+    if (hour < 12) return 'Good morning';
+    if (hour < 17) return 'Good afternoon';
+    return 'Good evening';
   };
 
   useEffect(() => {
@@ -133,13 +177,13 @@ function DashboardPage() {
   const evaluated = eligible + notEligible + needsReview;
 
   const stats = [
-    { label: 'Total Sessions', value: String(totalSessions), icon: '💬', color: '#4f46e5' },
-    { label: 'Claims Evaluated', value: String(evaluated), icon: '✅', color: '#059669' },
-    { label: 'Eligible Claims', value: String(eligible), icon: '🏆', color: '#0891b2' },
-    { label: 'Pending Review', value: String(pending), icon: '⏳', color: '#d97706' },
+    { label: 'Total Sessions', value: String(totalSessions), icon: <MessageSquare size={22} />, color: '#4f46e5', bg: '#eef2ff' },
+    { label: 'Claims Evaluated', value: String(evaluated), icon: <CheckCircle2 size={22} />, color: '#059669', bg: '#d1fae5' },
+    { label: 'Eligible Claims', value: String(eligible), icon: <Trophy size={22} />, color: '#0d9488', bg: '#ccfbf1' },
+    { label: 'Pending Review', value: String(pending), icon: <Clock size={22} />, color: '#d97706', bg: '#fef3c7' },
   ];
 
-  // ── Chart 1: Eligibility Breakdown ──
+  // Charts data
   const eligibilityData = [
     { label: 'Eligible', value: eligible, color: '#059669' },
     { label: 'Not Eligible', value: notEligible, color: '#dc2626' },
@@ -147,7 +191,6 @@ function DashboardPage() {
     { label: 'Pending', value: pending, color: '#94a3b8' },
   ];
 
-  // ── Chart 2: Insurance Type Distribution ──
   const typeColors = { health: '#059669', mobile: '#0891b2', life: '#6366f1', vehicle: '#f59e0b' };
   const typeCounts = {};
   sessions.forEach((s) => {
@@ -160,12 +203,10 @@ function DashboardPage() {
     color: typeColors[label] || '#94a3b8',
   }));
 
-  // ── Chart 3: Top Rejection Reasons ──
   const reasonCounts = {};
   sessions.forEach((s) => {
     if (s.ruleEvaluation?.status === 'Not Eligible' && s.ruleEvaluation?.reasons) {
       s.ruleEvaluation.reasons.forEach((r) => {
-        // Shorten reason for display
         const short = r.length > 60 ? r.substring(0, 57) + '...' : r;
         reasonCounts[short] = (reasonCounts[short] || 0) + 1;
       });
@@ -181,7 +222,6 @@ function DashboardPage() {
     }));
   const maxRejection = rejectionData[0]?.value || 1;
 
-  // ── Chart 4: Average Confidence by Insurance Type ──
   const typeConfidence = {};
   const typeConfCount = {};
   sessions.forEach((s) => {
@@ -198,159 +238,204 @@ function DashboardPage() {
     color: typeColors[label] || '#94a3b8',
   }));
 
+  const userName = getUserInfo().name || 'User';
+
   return (
-    <div className="dashboard-layout">
-      <Sidebar />
-      <div className="page dashboard-page">
-        <div className="container">
-          <div className="dashboard-header animate-in">
-            <h1 className="section-title">Dashboard</h1>
-            <p className="section-subtitle">Overview of your insurance claim activity.</p>
-          </div>
-
-          {/* Stats Grid */}
-          <div className="stats-grid">
-            {stats.map((stat, index) => (
-              <div
-                className="stat-card glass-card animate-in"
-                key={index}
-                style={{ animationDelay: `${0.1 * (index + 1)}s` }}
-              >
-                <div className="stat-icon" style={{ background: `${stat.color}12`, color: stat.color }}>
-                  {stat.icon}
-                </div>
-                <div className="stat-info">
-                  <p className="stat-value">{stat.value}</p>
-                  <p className="stat-label">{stat.label}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Charts Row 1 */}
-          <div className="charts-section animate-in" style={{ animationDelay: '0.5s' }}>
-            <div className="chart-card glass-card">
-              <h3>Eligibility Breakdown</h3>
-              {totalSessions === 0 ? (
-                <div className="chart-empty"><span className="chart-icon">🎯</span><p>No session data yet.</p></div>
-              ) : (
-                <DonutChart data={eligibilityData} total={totalSessions} label="Claims" />
-              )}
+    <div className="page dashboard-page">
+      <div className="container">
+        {/* Header */}
+        <div className="dashboard-header animate-in">
+          <div className="dashboard-header-content">
+            <div>
+              <h1 className="dashboard-greeting">{getGreeting()}, <span className="gradient-text">{userName}</span></h1>
+              <p className="section-subtitle">Here's an overview of your insurance claim activity.</p>
             </div>
-            <div className="chart-card glass-card">
-              <h3>Insurance Type Distribution</h3>
-              {totalSessions === 0 ? (
-                <div className="chart-empty"><span className="chart-icon">📊</span><p>No data available.</p></div>
-              ) : (
-                <DonutChart data={typeData} total={totalSessions} label="Policies" />
-              )}
-            </div>
-          </div>
-
-          {/* Charts Row 2 */}
-          <div className="charts-section animate-in" style={{ animationDelay: '0.6s' }}>
-            <div className="chart-card glass-card">
-              <h3>Top Rejection Reasons</h3>
-              {rejectionData.length === 0 ? (
-                <div className="chart-empty"><span className="chart-icon">🚫</span><p>No rejections recorded yet.</p></div>
-              ) : (
-                <BarChart data={rejectionData} total={maxRejection} />
-              )}
-            </div>
-            <div className="chart-card glass-card">
-              <h3>Avg Confidence by Type</h3>
-              {confidenceData.length === 0 ? (
-                <div className="chart-empty"><span className="chart-icon">📈</span><p>No evaluated claims yet.</p></div>
-              ) : (
-                <BarChart data={confidenceData} total={100} format="pct" />
-              )}
-            </div>
-          </div>
-
-          {/* Sessions Table */}
-          <div className="sessions-section animate-in" style={{ animationDelay: '0.7s' }}>
-            <div className="sessions-title-row">
-              <h2 className="sessions-title">Recent Sessions</h2>
-              <button className="btn btn-outline" onClick={() => navigate('/session')}>
-                + New Claim
+            <div className="dashboard-actions">
+              <button className="btn btn-primary" onClick={() => navigate('/session')}>
+                <Plus size={18} /> New Claim
               </button>
             </div>
+          </div>
+        </div>
 
-            <div className="sessions-table glass-card">
-              {loading ? (
-                <div className="table-loading"><span className="spinner" /> Loading sessions...</div>
-              ) : sessions.length === 0 ? (
-                <div className="table-empty">
-                  <p>No sessions yet. <button className="link-btn" onClick={() => navigate('/session')}>Start a session</button> to get started.</p>
-                </div>
-              ) : (
-                <table>
-                  <thead>
-                    <tr>
-                      <th>Session ID</th>
-                      <th>Insurance Type</th>
-                      <th>Eligibility</th>
-                      <th>Reasons / Criteria</th>
-                      <th>Confidence</th>
-                      <th>Started</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {sessions.map((session) => {
-                      const evalStatus = session.ruleEvaluation?.status;
-                      const confidence = session.ruleEvaluation?.confidenceScore;
-                      const reasons = session.ruleEvaluation?.reasons || [];
-                      const satisfied = session.ruleEvaluation?.satisfiedCriteria || [];
-
-                      // Build a short summary for the reasons column
-                      let reasonSummary = '—';
-                      if (reasons.length > 0) {
-                        reasonSummary = reasons[0].length > 50 ? reasons[0].substring(0, 47) + '...' : reasons[0];
-                        if (reasons.length > 1) reasonSummary += ` (+${reasons.length - 1} more)`;
-                      } else if (satisfied.length > 0) {
-                        reasonSummary = `✅ ${satisfied.length} criteria met`;
-                      }
-
-                      return (
-                        <tr key={session._id} onClick={() => navigate(`/session/${session._id}`)} style={{ cursor: 'pointer' }}>
-                          <td className="session-id-cell">
-                            {String(session._id).slice(-8)}
-                          </td>
-                          <td>
-                            {session.policy?.structuredMetadata?.insuranceType || '—'}
-                          </td>
-                          <td>
-                            {evalStatus ? (
-                              <span className={`eligibility-badge ${STATUS_COLORS[evalStatus] || 'pending'}`}>
-                                {evalStatus}
-                              </span>
-                            ) : (
-                              <span className="eligibility-badge pending">Pending</span>
-                            )}
-                          </td>
-                          <td className="reasons-cell">
-                            {reasonSummary}
-                          </td>
-                          <td>
-                            {confidence != null ? (
-                              <div className="mini-bar-wrap">
-                                <div className="mini-bar">
-                                  <div className="mini-bar-fill" style={{ width: `${confidence * 100}%` }} />
-                                </div>
-                                <span>{(confidence * 100).toFixed(0)}%</span>
-                              </div>
-                            ) : '—'}
-                          </td>
-                          <td className="session-date">
-                            {new Date(session.createdAt).toLocaleDateString()}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              )}
+        {/* Stats Grid */}
+        <div className="stats-grid">
+          {stats.map((stat, index) => (
+            <div
+              className="stat-card glass-card"
+              key={index}
+              style={{ animationDelay: `${0.1 * (index + 1)}s` }}
+            >
+              <div className="stat-icon" style={{ background: stat.bg, color: stat.color }}>
+                {stat.icon}
+              </div>
+              <div className="stat-info">
+                <p className="stat-value"><AnimCounter target={stat.value} /></p>
+                <p className="stat-label">{stat.label}</p>
+              </div>
             </div>
+          ))}
+        </div>
+
+        {/* Quick Actions */}
+        <div className="quick-actions animate-in" style={{ animationDelay: '0.5s' }}>
+          <div className="quick-action-card glass-card" onClick={() => navigate('/session')}>
+            <div className="quick-action-icon" style={{ background: '#eef2ff', color: '#4f46e5' }}>
+              <Plus size={20} />
+            </div>
+            <div>
+              <h4>Start New Claim</h4>
+              <p>Upload a policy and begin evaluation</p>
+            </div>
+            <ArrowRight size={16} className="quick-action-arrow" />
+          </div>
+          <div className="quick-action-card glass-card" onClick={() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'smooth' })}>
+            <div className="quick-action-icon" style={{ background: '#d1fae5', color: '#059669' }}>
+              <TrendingUp size={20} />
+            </div>
+            <div>
+              <h4>View Analytics</h4>
+              <p>Check eligibility trends and insights</p>
+            </div>
+            <ArrowRight size={16} className="quick-action-arrow" />
+          </div>
+        </div>
+
+        {/* Charts Row 1 */}
+        <div className="charts-section animate-in" style={{ animationDelay: '0.5s' }}>
+          <div className="chart-card glass-card static">
+            <h3>Eligibility Breakdown</h3>
+            {totalSessions === 0 ? (
+              <div className="chart-empty">
+                <div className="chart-empty-icon"><TrendingUp size={28} /></div>
+                <p>No session data yet.</p>
+              </div>
+            ) : (
+              <DonutChart data={eligibilityData} total={totalSessions} label="Claims" />
+            )}
+          </div>
+          <div className="chart-card glass-card static">
+            <h3>Insurance Type Distribution</h3>
+            {totalSessions === 0 ? (
+              <div className="chart-empty">
+                <div className="chart-empty-icon"><FileText size={28} /></div>
+                <p>No data available.</p>
+              </div>
+            ) : (
+              <DonutChart data={typeData} total={totalSessions} label="Policies" />
+            )}
+          </div>
+        </div>
+
+        {/* Charts Row 2 */}
+        <div className="charts-section animate-in" style={{ animationDelay: '0.6s' }}>
+          <div className="chart-card glass-card static">
+            <h3>Top Rejection Reasons</h3>
+            {rejectionData.length === 0 ? (
+              <div className="chart-empty">
+                <div className="chart-empty-icon"><Search size={28} /></div>
+                <p>No rejections recorded yet.</p>
+              </div>
+            ) : (
+              <BarChart data={rejectionData} total={maxRejection} />
+            )}
+          </div>
+          <div className="chart-card glass-card static">
+            <h3>Avg Confidence by Type</h3>
+            {confidenceData.length === 0 ? (
+              <div className="chart-empty">
+                <div className="chart-empty-icon"><TrendingUp size={28} /></div>
+                <p>No evaluated claims yet.</p>
+              </div>
+            ) : (
+              <BarChart data={confidenceData} total={100} format="pct" />
+            )}
+          </div>
+        </div>
+
+        {/* Sessions Table */}
+        <div className="sessions-section animate-in" style={{ animationDelay: '0.7s' }}>
+          <div className="sessions-title-row">
+            <h2 className="sessions-title">Recent Sessions</h2>
+            <button className="btn btn-outline btn-sm" onClick={() => navigate('/session')}>
+              <Plus size={14} /> New Claim
+            </button>
+          </div>
+
+          <div className="sessions-table glass-card static">
+            {loading ? (
+              <div className="table-loading"><span className="spinner" /> Loading sessions...</div>
+            ) : sessions.length === 0 ? (
+              <div className="table-empty">
+                <div className="table-empty-icon"><MessageSquare size={28} /></div>
+                <p>No sessions yet. <button className="link-btn" onClick={() => navigate('/session')}>Start a session</button> to get started.</p>
+              </div>
+            ) : (
+              <table>
+                <thead>
+                  <tr>
+                    <th>Session ID</th>
+                    <th>Insurance Type</th>
+                    <th>Eligibility</th>
+                    <th>Reasons / Criteria</th>
+                    <th>Confidence</th>
+                    <th>Started</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {sessions.map((session) => {
+                    const evalStatus = session.ruleEvaluation?.status;
+                    const confidence = session.ruleEvaluation?.confidenceScore;
+                    const reasons = session.ruleEvaluation?.reasons || [];
+                    const satisfied = session.ruleEvaluation?.satisfiedCriteria || [];
+
+                    let reasonSummary = '—';
+                    if (reasons.length > 0) {
+                      reasonSummary = reasons[0].length > 50 ? reasons[0].substring(0, 47) + '...' : reasons[0];
+                      if (reasons.length > 1) reasonSummary += ` (+${reasons.length - 1} more)`;
+                    } else if (satisfied.length > 0) {
+                      reasonSummary = `✅ ${satisfied.length} criteria met`;
+                    }
+
+                    return (
+                      <tr key={session._id} onClick={() => navigate(`/session/${session._id}`)} style={{ cursor: 'pointer' }}>
+                        <td className="session-id-cell">
+                          {String(session._id).slice(-8)}
+                        </td>
+                        <td className="session-type-cell">
+                          {session.policy?.structuredMetadata?.insuranceType || '—'}
+                        </td>
+                        <td>
+                          {evalStatus ? (
+                            <span className={`eligibility-badge ${STATUS_COLORS[evalStatus] || 'pending'}`}>
+                              {evalStatus}
+                            </span>
+                          ) : (
+                            <span className="eligibility-badge pending">Pending</span>
+                          )}
+                        </td>
+                        <td className="reasons-cell">
+                          {reasonSummary}
+                        </td>
+                        <td>
+                          {confidence != null ? (
+                            <div className="mini-bar-wrap">
+                              <div className="mini-bar">
+                                <div className="mini-bar-fill" style={{ width: `${confidence * 100}%` }} />
+                              </div>
+                              <span>{(confidence * 100).toFixed(0)}%</span>
+                            </div>
+                          ) : '—'}
+                        </td>
+                        <td className="session-date-cell">
+                          {new Date(session.createdAt).toLocaleDateString()}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            )}
           </div>
         </div>
       </div>

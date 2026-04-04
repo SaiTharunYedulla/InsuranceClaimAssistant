@@ -1,53 +1,68 @@
-const express = require('express');
-const cors = require('cors');
-const helmet = require('helmet');
-const morgan = require('morgan');
-const dotenv = require('dotenv');
-const path = require('path');
+const express = require("express");
+const cors = require("cors");
+const helmet = require("helmet");
+const morgan = require("morgan");
+const dotenv = require("dotenv");
+const path = require("path");
 
 // Load environment variables
 dotenv.config();
 
 // Database connection
-const connectDB = require('./config/db');
+const connectDB = require("./config/db");
 
 // Route imports
-const uploadRoutes = require('./routes/uploadRoutes');
-const chatRoutes = require('./routes/chatRoutes');
-const eligibilityRoutes = require('./routes/eligibilityRoutes');
-const sessionRoutes = require('./routes/sessionRoutes');
-const authRoutes = require('./routes/authRoutes');
+const uploadRoutes = require("./routes/uploadRoutes");
+const chatRoutes = require("./routes/chatRoutes");
+const eligibilityRoutes = require("./routes/eligibilityRoutes");
+const sessionRoutes = require("./routes/sessionRoutes");
+const authRoutes = require("./routes/authRoutes");
 
 // Middleware imports
-const errorHandler = require('./middleware/errorHandler');
+const errorHandler = require("./middleware/errorHandler");
 
 // Initialize Express app
 const app = express();
+
+const allowedOrigins = (process.env.CORS_ORIGINS || "http://localhost:5173")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const corsOptions = {
+  origin: (origin, callback) => {
+    // Allow non-browser requests (no Origin header) and configured frontends.
+    if (!origin || allowedOrigins.includes(origin)) {
+      return callback(null, true);
+    }
+    return callback(new Error(`CORS blocked for origin: ${origin}`));
+  },
+};
 
 // ---------------------
 // Global Middleware
 // ---------------------
 app.use(helmet());
-app.use(cors());
-app.use(morgan('dev'));
+app.use(cors(corsOptions));
+app.use(morgan("dev"));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
 // Static uploads directory
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 // ---------------------
 // API Routes
 // ---------------------
-app.get('/api/health', (req, res) => {
-  res.json({ success: true, message: 'Insurance Claim Pro API is running' });
+app.get("/api/health", (req, res) => {
+  res.json({ success: true, message: "Insurance Claim Pro API is running" });
 });
 
-app.use('/api/auth', authRoutes);
-app.use('/api/upload-policy', uploadRoutes);
-app.use('/api/chat', chatRoutes);
-app.use('/api/eligibility-check', eligibilityRoutes);
-app.use('/api/session', sessionRoutes);
+app.use("/api/auth", authRoutes);
+app.use("/api/upload-policy", uploadRoutes);
+app.use("/api/chat", chatRoutes);
+app.use("/api/eligibility-check", eligibilityRoutes);
+app.use("/api/session", sessionRoutes);
 
 // ---------------------
 // Error Handling
@@ -63,10 +78,12 @@ const startServer = async () => {
   try {
     await connectDB();
     app.listen(PORT, () => {
-      console.log(`Server running on port ${PORT} in ${process.env.NODE_ENV} mode`);
+      console.log(
+        `Server running on port ${PORT} in ${process.env.NODE_ENV} mode`,
+      );
     });
   } catch (error) {
-    console.error('Failed to start server:', error.message);
+    console.error("Failed to start server:", error.message);
     process.exit(1);
   }
 };
